@@ -44,13 +44,15 @@
 
     // --- DATOS: ENTRENADORES ---
     const coaches = [
-        { name: 'Dani', image: '/img/dani.jpg', role: { es: 'Coordinador del club', en: 'Club coordinator' }, shot: { es: 'La víbora letal', en: 'The lethal víbora' } },
-        { name: 'Alberto', image: '/img/alberto.jpg', role: { es: 'Escuela de menores y adultos', en: 'Kids and adults coach' }, shot: { es: 'El globo infinito', en: 'The endless lob' } },
-        { name: 'Carlos', image: '/img/carlos.jpg', role: { es: 'Escuela de menores y adultos', en: 'Kids and adults coach' }, shot: { es: 'Volea de bloqueo', en: 'Block volley' } },
-        { name: 'Jorge', image: '/img/jorge.jpg', role: { es: 'Escuela de menores', en: 'Kids coach' }, shot: { es: 'Bajada de pared', en: 'Off-the-wall smash' } },
-        { name: 'Pedro', image: '/img/pedro.jpg', role: { es: 'Escuela de adultos', en: 'Adults coach' }, shot: { es: 'El remate x3', en: 'The x3 smash' } },
-        { name: 'Antonio', image: '/img/antonio.jpg', role: { es: 'Escuela de adultos', en: 'Adults coach' }, shot: { es: 'Saque con efecto', en: 'Spin serve' } },
+        { name: 'Dani', image: '/img/coach-dani.jpg', role: { es: 'Coordinador del club', en: 'Club coordinator' } },
+        { name: 'Alberto', image: '/img/coach-alberto.jpg', role: { es: 'Escuela de menores y adultos', en: 'Kids and adults coach' } },
+        { name: 'Carlos', image: '/img/coach-carlos.jpg', role: { es: 'Escuela de menores y adultos', en: 'Kids and adults coach' } },
+        { name: 'Jorge', image: null, role: { es: 'Escuela de menores', en: 'Kids coach' } },
+        { name: 'Pedro', image: '/img/coach-pedro.jpg', role: { es: 'Escuela de adultos', en: 'Adults coach' } },
+        { name: 'Antonio', image: '/img/coach-antonio.jpg', role: { es: 'Escuela de adultos', en: 'Adults coach' } },
     ];
+
+    const STAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>';
 
     function el(tag, className, text) {
         const node = document.createElement(tag);
@@ -63,13 +65,22 @@
     if (team) {
         const limit = Number(team.dataset.team) || coaches.length;
         coaches.slice(0, limit).forEach((coach) => {
-            const card = el('article', 'coach');
-            const img = el('img');
-            img.src = coach.image;
-            img.alt = coach.name;
-            img.loading = 'lazy';
+            const card = el('article', 'coach reveal');
+            // Sin foto todavía: bloque de marca con la inicial
+            let img;
+            if (coach.image) {
+                img = el('img');
+                img.src = coach.image;
+                img.alt = coach.name;
+                img.width = 900;
+                img.height = 1200;
+                img.loading = 'lazy';
+            } else {
+                img = el('div', 'coach__ph', coach.name.charAt(0));
+                img.setAttribute('aria-hidden', 'true');
+            }
             const info = el('div', 'coach__info');
-            info.append(el('h3', '', coach.name), el('p', '', coach.role[lang]), el('span', 'coach__shot', coach.shot[lang]));
+            info.append(el('h3', '', coach.name), el('p', '', coach.role[lang]));
             card.append(img, info);
             team.append(card);
         });
@@ -118,8 +129,10 @@
         const renderReviews = (reviews) => {
             reviewsBox.replaceChildren(...reviews.slice(0, limit).map((review) => {
                 const card = el('article', 'review');
-                const stars = el('div', 'stars', '★'.repeat(review.rating || 5));
+                const stars = el('div', 'stars');
+                stars.setAttribute('role', 'img');
                 stars.setAttribute('aria-label', (review.rating || 5) + '/5');
+                stars.innerHTML = STAR.repeat(review.rating || 5);
                 const footer = el('footer');
                 footer.append(el('b', '', review.author), document.createTextNode(review.relativeTime || ''));
                 card.append(stars, el('blockquote', '', review.text), footer);
@@ -185,7 +198,14 @@
                 }
             });
         }, { rootMargin: '0px 0px -10% 0px' });
-        revealEls.forEach((node) => io.observe(node));
+        const counts = new Map();
+        revealEls.forEach((node) => {
+            const group = node.parentElement;
+            const i = counts.get(group) || 0;
+            counts.set(group, i + 1);
+            node.style.setProperty('--d', Math.min(i, 5) * 100 + 'ms');
+            io.observe(node);
+        });
     }
 
     document.querySelectorAll('[data-year]').forEach((node) => { node.textContent = new Date().getFullYear(); });
