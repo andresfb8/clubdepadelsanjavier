@@ -174,7 +174,7 @@
   });
 
   // Formulario de viajes (Netlify Forms)
-  const viaje = document.querySelector('form[data-netlify]');
+  const viaje = document.querySelector('form.formu');
   if (viaje) viaje.addEventListener('submit', (e) => {
     e.preventDefault();
     const b = viaje.querySelector('[type="submit"]');
