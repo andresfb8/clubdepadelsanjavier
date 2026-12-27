@@ -1,212 +1,214 @@
-// Club de Pádel San Javier — lógica compartida
+// Comportamiento común de todas las páginas
 (function () {
-    const lang = document.documentElement.lang === 'en' ? 'en' : 'es';
-    document.documentElement.classList.add('js');
+  const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const quieto = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const en = document.documentElement.lang === 'en';
+  document.documentElement.classList.add('js');
 
-    // --- CABECERA ---
-    const header = document.querySelector('.header');
-    if (header && !header.classList.contains('header--solid')) {
-        const onScroll = () => header.classList.toggle('is-solid', window.scrollY > 40);
-        window.addEventListener('scroll', onScroll, { passive: true });
-        onScroll();
-    }
+  // Menú móvil
+  const boton = document.querySelector('[data-menu]');
+  const menu = document.getElementById('menu');
+  if (boton && menu) {
+    const abrir = (si) => {
+      menu.hidden = !si;
+      boton.setAttribute('aria-expanded', String(si));
+      boton.textContent = si ? (en ? 'Close' : 'Cerrar') : (en ? 'Menu' : 'Menú');
+      document.body.style.overflow = si ? 'hidden' : '';
+    };
+    boton.addEventListener('click', () => abrir(menu.hidden));
+    $$('a', menu).forEach((a) => a.addEventListener('click', () => abrir(false)));
+    addEventListener('keydown', (e) => { if (e.key === 'Escape' && !menu.hidden) { abrir(false); boton.focus(); } });
+    matchMedia('(min-width: 1000px)').addEventListener('change', () => abrir(false));
+  }
 
-    // --- MENÚ MÓVIL ---
-    const menu = document.getElementById('menu');
-    const burger = document.querySelector('.burger');
-    if (menu && burger) {
-        const setMenu = (open) => {
-            menu.classList.toggle('is-open', open);
-            document.body.classList.toggle('menu-open', open);
-            burger.setAttribute('aria-expanded', String(open));
-            if (open) menu.querySelector('.menu__close').focus();
-            else burger.focus();
-        };
-        burger.addEventListener('click', () => setMenu(true));
-        menu.querySelector('.menu__close').addEventListener('click', () => setMenu(false));
-        menu.querySelectorAll('a').forEach((a) => a.addEventListener('click', () => {
-            menu.classList.remove('is-open');
-            document.body.classList.remove('menu-open');
-            burger.setAttribute('aria-expanded', 'false');
-        }));
-        document.addEventListener('keydown', (e) => {
-            if (e.key === 'Escape' && menu.classList.contains('is-open')) setMenu(false);
-        });
-    }
+  // Cabecera: fondo al bajar
+  const cab = document.querySelector('.cab');
+  if (cab) {
+    const f = () => cab.classList.toggle('baja', scrollY > 24);
+    addEventListener('scroll', f, { passive: true }); f();
+  }
 
-    // --- VÍDEO DEL HERO ---
-    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const heroVideo = document.querySelector('video.hero__media');
-    if (heroVideo && reduceMotion) {
-        heroVideo.removeAttribute('autoplay');
-        heroVideo.pause();
-    }
+  if (quieto) $$('video').forEach((v) => { v.removeAttribute('autoplay'); v.pause(); });
 
-    // --- DATOS: ENTRENADORES ---
-    const coaches = [
-        { name: 'Dani', image: '/img/coach-dani.jpg', role: { es: 'Coordinador del club', en: 'Club coordinator' } },
-        { name: 'Alberto', image: '/img/coach-alberto.jpg', role: { es: 'Escuela de menores y adultos', en: 'Kids and adults coach' } },
-        { name: 'Carlos', image: '/img/coach-carlos.jpg', role: { es: 'Escuela de menores y adultos', en: 'Kids and adults coach' } },
-        { name: 'Jorge', image: null, role: { es: 'Escuela de menores', en: 'Kids coach' } },
-        { name: 'Pedro', image: '/img/coach-pedro.jpg', role: { es: 'Escuela de adultos', en: 'Adults coach' } },
-        { name: 'Antonio', image: '/img/coach-antonio.jpg', role: { es: 'Escuela de adultos', en: 'Adults coach' } },
-    ];
+  // Selector con pestañas (portada de A)
+  $$('[role="tablist"]').forEach((lista) => {
+    const tabs = $$('[role="tab"]', lista);
+    const elegir = (t, foco) => {
+      tabs.forEach((x) => {
+        const si = x === t;
+        x.setAttribute('aria-selected', String(si));
+        x.tabIndex = si ? 0 : -1;
+        document.getElementById(x.getAttribute('aria-controls')).hidden = !si;
+      });
+      if (foco) t.focus();
+    };
+    tabs.forEach((t, i) => {
+      t.addEventListener('click', () => elegir(t));
+      t.addEventListener('keydown', (e) => {
+        const d = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key];
+        if (d) { e.preventDefault(); elegir(tabs[(i + d + tabs.length) % tabs.length], true); }
+      });
+    });
+    elegir(tabs[0]);
+  });
 
-    const STAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>';
+  // Mensaje de WhatsApp a medida
+  const form = document.querySelector('[data-mensaje]');
+  if (form) {
+    const frases = {
+      adultos: 'me interesa la escuela de adultos', menores: 'busco clases para mi hijo o hija',
+      particular: 'quiero una clase particular', competir: 'quiero jugar las ligas y los minitorneos',
+      viaje: 'voy unos días y quiero jugar al pádel',
+    };
+    const niveles = { cero: 'Empezamos de cero', medio: 'El nivel es medio', alto: 'El nivel es avanzado' };
+    const cuando = { manana: 'nos viene mejor por la mañana', tarde: 'nos viene mejor por la tarde', igual: 'tenemos horario flexible' };
+    const uno = { cero: 'Empiezo de cero', medio: 'Tengo nivel medio', alto: 'Tengo nivel avanzado' };
+    const cuandoUno = { manana: 'me viene mejor por la mañana', tarde: 'me viene mejor por la tarde', igual: 'tengo horario flexible' };
+    const ingles = (d) => {
+      const hijo = d.get('quien') === 'menores';
+      const q = { adultos: "I'm interested in adult classes", menores: "I'm looking for classes for my child", particular: "I'd like a private lesson", competir: "I'd like to play in the leagues and mini-tournaments", viaje: "I'm coming for a few days and I'd like to play padel" }[d.get('quien')];
+      const n = { cero: 'beginner', medio: 'intermediate', alto: 'advanced' }[d.get('nivel')];
+      const c = { manana: 'mornings suit us best', tarde: 'evenings suit us best', igual: 'our times are flexible' }[d.get('cuando')];
+      return `Hi, I found you on the website and ${q}. ${hijo ? 'Their' : 'My'} level is ${n} and ${hijo ? c : c.replace('suit us', 'suit me').replace('our times', 'my times')}. What would you recommend?`;
+    };
+    const salida = document.querySelector('[data-texto]');
+    const enlace = document.querySelector('[data-enviar]');
+    const pintar = () => {
+      const d = new FormData(form);
+      const hijo = d.get('quien') === 'menores';
+      const n = hijo ? { cero: 'Empieza de cero', medio: 'Tiene nivel medio', alto: 'Tiene nivel avanzado' } : uno;
+      const texto = en ? ingles(d) : `Hola, vengo de la web y ${frases[d.get('quien')]}. ${n[d.get('nivel')]} y ${(hijo ? cuando : cuandoUno)[d.get('cuando')]}. ¿Qué me recomendáis?`;
+      if (salida) salida.textContent = texto;
+      enlace.href = 'https://wa.me/34722193369?text=' + encodeURIComponent(texto);
+    };
+    form.addEventListener('change', pintar);
+    form.addEventListener('submit', (e) => { e.preventDefault(); open(enlace.href, '_blank', 'noopener'); });
+    $$('[data-elige]').forEach((a) => a.addEventListener('click', () => {
+      const c = form.elements.quien;
+      c.value = a.dataset.elige; pintar();
+    }));
+    pintar();
+  }
 
-    function el(tag, className, text) {
-        const node = document.createElement(tag);
-        if (className) node.className = className;
-        if (text !== undefined) node.textContent = text;
-        return node;
-    }
+  // Reseñas de Google: si la función de Netlify responde, sustituyen a las fijas
+  // Junta las de Google (máximo cinco, las elige él) con las guardadas en resenas.json y enseña otras en cada visita
+  const caja = document.querySelector('[data-resenas]');
+  if (caja) {
+    const cuantas = Number(caja.dataset.resenas) || 4;
+    const pedir = (url) => fetch(url).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+    const limpio = (s) => String(s || '').normalize('NFD').replace(/[^\p{L}\p{N}]/gu, '').toLowerCase();
+    Promise.all([pedir(`/api/reviews?lang=${en ? 'en' : 'es'}`), pedir('/assets/resenas.json')]).then(([google, guardadas]) => {
+      if (google?.rating) $$('[data-nota]').forEach((n) => { n.textContent = en ? Number(google.rating).toFixed(1) : Number(google.rating).toFixed(1).replace('.', ','); });
+      const vivas = (google?.reviews || []).map((r) => ({ autor: r.author, estrellas: r.rating, texto: r.text, fecha: r.relativeTime }));
+      // Si una guardada también viene de Google, vale la de Google; las que llevan "idioma" conservan su texto original
+      (guardadas || []).filter((r) => r.idioma).forEach((r) => {
+        const v = vivas.find((x) => limpio(x.autor).startsWith(limpio(r.autor)));
+        if (v) Object.assign(v, { texto: en ? r.en : r.es, idioma: r.idioma, destacada: r.destacada });
+      });
+      const otras = (guardadas || []).map((r) => ({ autor: r.autor, estrellas: r.estrellas, texto: en ? r.en : r.es, fecha: '', idioma: r.idioma, destacada: r.destacada }))
+        .filter((r) => !vivas.some((v) => limpio(v.autor).startsWith(limpio(r.autor))));
+      const buenas = [...vivas, ...otras].filter((r) => r.estrellas >= 4 && limpio(r.texto).length >= 15);
+      if (buenas.length < cuantas) return;
+      for (let i = buenas.length - 1; i > 0; i--) {
+        const k = Math.floor(Math.random() * (i + 1));
+        [buenas[i], buenas[k]] = [buenas[k], buenas[i]];
+      }
+      // Las destacadas salen más a menudo: en 6 de cada 10 visitas se les reserva sitio; en el resto, por sorteo
+      const d = buenas.findIndex((r) => r.destacada);
+      if (d >= cuantas && Math.random() < 0.6) {
+        const k = Math.floor(Math.random() * cuantas);
+        [buenas[d], buenas[k]] = [buenas[k], buenas[d]];
+      }
+      const molde = caja.firstElementChild;
+      caja.replaceChildren(...buenas.slice(0, cuantas).map((r) => {
+        const c = molde.cloneNode(true);
+        c.querySelector('blockquote').textContent = r.texto;
+        if (r.idioma) c.querySelector('blockquote').lang = r.idioma;
+        c.querySelector('b').textContent = r.autor;
+        c.querySelector('.fecha').textContent = r.fecha;
+        const e = c.querySelector('.estrellas');
+        e.textContent = '★'.repeat(Math.round(r.estrellas));
+        e.setAttribute('aria-label', `${r.estrellas} ${en ? 'out of' : 'de'} 5`);
+        return c;
+      }));
+    });
+  }
 
-    const team = document.querySelector('[data-team]');
-    if (team) {
-        const limit = Number(team.dataset.team) || coaches.length;
-        coaches.slice(0, limit).forEach((coach) => {
-            const card = el('article', 'coach reveal');
-            // Sin foto todavía: bloque de marca con la inicial
-            let img;
-            if (coach.image) {
-                img = el('img');
-                img.src = coach.image;
-                img.alt = coach.name;
-                img.width = 900;
-                img.height = 1200;
-                img.loading = 'lazy';
-            } else {
-                img = el('div', 'coach__ph', coach.name.charAt(0));
-                img.setAttribute('aria-hidden', 'true');
-            }
-            const info = el('div', 'coach__info');
-            info.append(el('h3', '', coach.name), el('p', '', coach.role[lang]));
-            card.append(img, info);
-            team.append(card);
-        });
-    }
+  // Fotos con profundidad: se mueven más despacio que la página
+  const moviles = $$('[data-mueve]');
+  if (moviles.length && !quieto) {
+    let pedido = false;
+    const paso = () => {
+      pedido = false;
+      const alto = innerHeight;
+      moviles.forEach((m) => {
+        const r = m.parentElement.getBoundingClientRect();
+        if (r.bottom < -200 || r.top > alto + 200) return;
+        const k = (r.top + r.height / 2 - alto / 2) / alto;
+        const n = m.dataset.mueve;
+        const v = Math.max(-1, Math.min(1, k)) * (n.endsWith('%') ? parseFloat(n) / 100 * r.height : Number(n));
+        m.style.transform = m.dataset.eje === 'x' ? `translate3d(${v}px,0,0)` : `translate3d(0,${v}px,0)`;
+      });
+    };
+    const pedir = () => { if (!pedido) { pedido = true; requestAnimationFrame(paso); } };
+    addEventListener('scroll', pedir, { passive: true }); addEventListener('resize', pedir); paso();
+  }
 
-    // --- DATOS: RESEÑAS FIJAS (respaldo si /api/reviews no responde) ---
-    const fallbackReviews = [
-        {
-            author: 'Sergio Nuñez',
-            time: { es: 'Hace 2 años', en: '2 years ago' },
-            text: {
-                es: 'Gran club, muy buen ambiente entre todos y monitores de pádel geniales. Es lo que el polideportivo necesitaba , una inyección de Pádel.',
-                en: "Great club, very good atmosphere among everyone, and amazing padel instructors. It's what the sports center needed, an injection of Padel.",
-            },
-        },
-        {
-            author: 'Alvaro Sanchez',
-            time: { es: 'Hace 8 meses', en: '8 months ago' },
-            text: {
-                es: 'Club de pádel con un excelente personal dispuesto a enseñarte.',
-                en: 'Padel club with excellent staff willing to teach you.',
-            },
-        },
-        {
-            author: 'Fernando Javier',
-            time: { es: 'Hace 5 meses', en: '5 months ago' },
-            text: {
-                es: 'Ambiente espectacular y monitores muy profesionales, sobre todo Andrés, que es con quien más me relaciono, puesto que es quien me da clases. También hacen mini torneos los viernes para que haya una pequeña convivencia entre todos los alumnos y crear buen ambiente. Lo recomiendo al 100%.',
-                en: 'Spectacular atmosphere and very professional instructors, especially Andrés, who is the one I interact with the most, as he gives me classes. They also hold mini-tournaments on Fridays to create a small community among all students and build a good atmosphere. I recommend it 100%.',
-            },
-        },
-        {
-            author: 'Patrick Gordinne',
-            time: { es: 'Hace 3 meses', en: '3 months ago' },
-            text: {
-                es: 'Me apunté al club de Padel de San Javier porque no había jugado nunca. Decidí apuntarme para aprender y me esta enseñando el entrenador Dani. Muy profesional, tiene clases de todos los niveles y te enseña desde cero como es mi caso. Incide en la técnica para que mejor dia a dia. Sorprendido con el buen ambiente y buen rollo. Muy recomendable si quieres aprender desde cero o quieres mejorar tu Padel.',
-                en: 'I signed up for the San Javier Padel club because I had never played before. I decided to join to learn, and coach Dani is teaching me. Very professional, they have classes for all levels and teach you from scratch, as is my case. He focuses on technique so you improve day by day. Surprised by the good atmosphere and good vibes. Highly recommended if you want to learn from scratch or improve your Padel.',
-            },
-        },
-    ];
+  // Flechas de la fila de coaches (B)
+  $$('[data-fila]').forEach((b) => b.addEventListener('click', () => {
+    const f = document.getElementById(b.getAttribute('aria-controls'));
+    f.scrollBy({ left: Number(b.dataset.fila) * f.clientWidth * 0.7, behavior: quieto ? 'auto' : 'smooth' });
+  }));
 
-    const reviewsBox = document.querySelector('[data-reviews]');
-    if (reviewsBox) {
-        const limit = Number(reviewsBox.dataset.reviews) || 4;
+  // Medición: solo si hay permiso (gtag no existe hasta entonces). Nunca se envían datos personales ni mensajes
+  const medir = (nombre, desde) => {
+    if (!window.gtag) return;
+    const zona = desde.closest('.barra') ? 'barra_movil' : desde.closest('.cab, .menu') ? 'menu' : desde.closest('.pie') ? 'pie' : desde.closest('section')?.id || 'portada';
+    window.gtag('event', nombre, { zona, idioma: en ? 'en' : 'es' });
+  };
+  document.addEventListener('click', (e) => {
+    const a = e.target.closest('a[href]');
+    if (!a) return;
+    if (a.hostname === 'wa.me') medir('clic_whatsapp', a);
+    else if (a.hostname === 'app.padelcore.es') medir('clic_inscripcion', a);
+  });
 
-        const renderReviews = (reviews) => {
-            reviewsBox.replaceChildren(...reviews.slice(0, limit).map((review) => {
-                const card = el('article', 'review');
-                const stars = el('div', 'stars');
-                stars.setAttribute('role', 'img');
-                stars.setAttribute('aria-label', (review.rating || 5) + '/5');
-                stars.innerHTML = STAR.repeat(review.rating || 5);
-                const footer = el('footer');
-                footer.append(el('b', '', review.author), document.createTextNode(review.relativeTime || ''));
-                card.append(stars, el('blockquote', '', review.text), footer);
-                return card;
-            }));
-        };
+  // Formulario de viajes (Netlify Forms)
+  const viaje = document.querySelector('form[data-netlify]');
+  if (viaje) viaje.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const b = viaje.querySelector('[type="submit"]');
+    const msg = viaje.querySelector('.msg');
+    const decir = (estado, texto) => { msg.dataset.estado = estado; msg.textContent = texto; };
+    b.disabled = true;
+    fetch(location.pathname, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(new FormData(viaje)).toString() })
+      .then((r) => { if (!r.ok) throw new Error(r.status); medir('solicitud_viaje', viaje); viaje.reset(); decir('ok', en ? "Got it! We'll be in touch very soon." : '¡Recibido! Te escribimos muy pronto.'); })
+      .catch(() => decir('error', en ? "That didn't send. Message us on WhatsApp and we'll sort it." : 'No se ha podido enviar. Escríbenos por WhatsApp y lo vemos.'))
+      .finally(() => { b.disabled = false; });
+  });
 
-        renderReviews(fallbackReviews.map((r) => ({ author: r.author, text: r.text[lang], relativeTime: r.time[lang], rating: 5 })));
+  // Entrada de las secciones, una sola vez. Solo se esconde lo que aún está por debajo de la pantalla,
+  // y lo esconde este script: si no se ejecuta, todo se ve igual
+  if (document.body.hasAttribute('data-anima') && !quieto && 'IntersectionObserver' in window) {
+    const enGrupo = '.fila, .op'; // aparecen enteros, con sus tarjetas en cascada
+    const sueltos = 'main h2:not(.nota h2), .inc > figure, .inc li, .jor > .co, .preg > div > .btn, .cabz > p, .cabz .der, .mos > .pz, .tar, .pie-t, .vie figure, .pt, .lig li, .vie .btn, .nota, .plan > div, .sit li, .fra, .env, .dos > div, .preg .sede, .mapa, .preg details';
+    const entrar = (el, orden) => el.animate(
+      [{ opacity: 0, transform: 'translateY(12px)' }, { opacity: 1, transform: 'none' }],
+      { duration: 700, delay: Math.min(orden, 5) * 45, easing: 'ease-out', fill: 'backwards' });
+    const vigia = new IntersectionObserver((avisos) => {
+      let orden = 0;
+      avisos.filter((x) => x.isIntersecting).forEach(({ target: el }) => {
+        vigia.unobserve(el);
+        el.classList.remove('espera');
+        if (el.matches(enGrupo)) [...el.children].forEach((h, i) => entrar(h, i));
+        else entrar(el, orden++);
+      });
+    }, { rootMargin: '0px 0px -8% 0px' });
+    $$(`${sueltos}, ${enGrupo}`).filter((el) => el.getBoundingClientRect().top > innerHeight).forEach((el) => {
+      el.classList.add('espera');
+      vigia.observe(el);
+    });
+  }
 
-        fetch('/api/reviews?lang=' + lang)
-            .then((res) => (res.ok ? res.json() : Promise.reject()))
-            .then((data) => {
-                if (!data || !Array.isArray(data.reviews)) return;
-                const live = data.reviews.filter((r) => r.text);
-                if (live.length > 0) renderReviews(live);
-                const ratingEl = document.querySelector('[data-rating]');
-                if (ratingEl && data.rating) ratingEl.textContent = Number(data.rating).toFixed(1);
-            })
-            .catch(() => { /* Se queda con las reseñas fijas ya renderizadas */ });
-    }
-
-    // --- FORMULARIO (Netlify Forms) ---
-    const form = document.querySelector('form[data-netlify]');
-    if (form) {
-        const msg = form.querySelector('.form__msg');
-        const texts = {
-            ok: { es: '¡Recibido! Te escribimos muy pronto.', en: "Got it! We'll be in touch very soon." },
-            error: { es: 'No se ha podido enviar. Escríbenos por WhatsApp y lo vemos.', en: "That didn't send. Message us on WhatsApp and we'll sort it." },
-        };
-        form.addEventListener('submit', (e) => {
-            e.preventDefault();
-            const button = form.querySelector('button[type="submit"]');
-            button.disabled = true;
-            fetch('/', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-                body: new URLSearchParams(new FormData(form)).toString(),
-            })
-                .then((res) => {
-                    if (!res.ok) throw new Error(res.status);
-                    form.reset();
-                    msg.dataset.state = 'ok';
-                    msg.textContent = texts.ok[lang];
-                })
-                .catch(() => {
-                    msg.dataset.state = 'error';
-                    msg.textContent = texts.error[lang];
-                })
-                .finally(() => { button.disabled = false; });
-        });
-    }
-
-    // --- APARICIÓN AL HACER SCROLL ---
-    const revealEls = document.querySelectorAll('.reveal');
-    if (reduceMotion || !('IntersectionObserver' in window)) {
-        revealEls.forEach((node) => node.classList.add('is-in'));
-    } else {
-        const io = new IntersectionObserver((entries) => {
-            entries.forEach((entry) => {
-                if (entry.isIntersecting) {
-                    entry.target.classList.add('is-in');
-                    io.unobserve(entry.target);
-                }
-            });
-        }, { rootMargin: '0px 0px -10% 0px' });
-        const counts = new Map();
-        revealEls.forEach((node) => {
-            const group = node.parentElement;
-            const i = counts.get(group) || 0;
-            counts.set(group, i + 1);
-            node.style.setProperty('--d', Math.min(i, 5) * 100 + 'ms');
-            io.observe(node);
-        });
-    }
-
-    document.querySelectorAll('[data-year]').forEach((node) => { node.textContent = new Date().getFullYear(); });
+  $$('[data-year]').forEach((n) => { n.textContent = new Date().getFullYear(); });
 })();
