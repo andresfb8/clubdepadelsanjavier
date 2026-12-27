@@ -1,7 +1,7 @@
 // Netlify ejecuta esta función sola, por su nombre, cada vez que entra una solicitud válida (no spam).
 // Envía con Brevo el aviso al club y la confirmación al cliente. La clave vive solo en las variables
 // de entorno de Netlify (BREVO_API_KEY). Sin clave no hace nada: la solicitud queda igualmente en Netlify.
-import { leerSolicitud, correoClub, correoCliente } from '../lib/correos.mjs';
+import { leerSolicitud, correoClub, correoCliente } from '../lib/correos.js';
 
 const CLUB = 'info@clubdepadelsanjavier.es';
 
